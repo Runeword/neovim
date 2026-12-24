@@ -7,7 +7,8 @@ return {
 
   -- Started by the shell's gdc, gdd or gda (~/terminal's __git_diff runs `GL_OPEN=<kind> nvim --
   -- <files>`: staged, unstaged or changed), Neovim opens in it, on the first of the files picked
-  -- there, at its first change; by its gl (__git_log runs `GL_OPEN=log GL_COMMIT=<hash>
+  -- there, at its first change, and q in one closes it, on to the next (the same way; the last
+  -- quits Neovim, back to the shell); by its gl (__git_log runs `GL_OPEN=log GL_COMMIT=<hash>
   -- GL_PATH=<path> nvim`), in gl, on the commit's files, at the change in it of the file picked
   -- there (GL_PATH, from the repository's root), on no file: gl shows the change alone, and q
   -- quits Neovim; of several commits marked there, all of their files, by commit
