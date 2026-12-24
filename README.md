@@ -66,3 +66,7 @@ Install the `default` package with home-manager :
 > - This repository contains 1 github actions workflow that automatically builds the neovim flake on Linux and MacOS environments.   
 > - A new build is triggered whenever flake.nix or flake.lock changes.   
 > - Build artifacts are uploaded to Cachix (a binary cache service) so subsequent builds can fetch pre-built binaries instead of rebuilding them from source.   
+
+## License
+The files in this repository are under the [MIT license](LICENSE).   
+The Neovim plugins and tools it installs, including those in the pre-built binaries, keep their own licenses. Some of them are copyleft (GPL).
