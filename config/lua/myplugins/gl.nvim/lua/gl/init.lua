@@ -296,6 +296,48 @@ local function jump(s)
   close(s)
 end
 
+-- Neovim started by the shell's gdc on the files picked there (see plugins/minimal/gl.lua), q in
+-- the diff closes its file as this config's q closes one (functions.wipe_active_buffers), gl
+-- kept: in its place the alternate file, else the one used last (the next of those picked), its
+-- change marked from its first change (s.land, see follow); none left, Neovim quits, back to the
+-- shell. (The file shown in another window too, gl closes, as q's does elsewhere.)
+local function dismiss(s)
+  local w, buf = vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf()
+  if w ~= s.view then
+    return close(s)
+  end
+  local shown = {}
+  for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+    shown[vim.api.nvim_win_get_buf(win)] = true
+  end
+  local alternate, next_buf, best = vim.fn.bufnr('#'), nil, -1
+  for _, info in ipairs(vim.fn.getbufinfo({ buflisted = 1 })) do
+    local rank = info.bufnr == alternate and math.huge or info.lastused
+    if not shown[info.bufnr] and rank > best then
+      next_buf, best = info.bufnr, rank
+    end
+  end
+  if not next_buf then
+    vim.cmd('quitall!')
+    return
+  end
+  s.land = next_buf
+  local ok, err = pcall(vim.api.nvim_win_set_buf, w, next_buf)
+  s.land = nil
+  if not ok then
+    vim.notify('gl: ' .. err, vim.log.levels.ERROR)
+    return
+  end
+  diff.release(buf) -- (its marks and gl's keys off, before it goes)
+  if vim.api.nvim_buf_is_valid(buf) and #vim.fn.win_findbuf(buf) == 0 then
+    if vim.bo[buf].buflisted and vim.bo[buf].buftype == '' and vim.api.nvim_buf_get_name(buf) ~= '' then
+      vim.cmd('bdelete! ' .. buf)
+    else
+      vim.api.nvim_buf_delete(buf, { force = true })
+    end
+  end
+end
+
 -- The files of the revision (a commit, the index, the work tree), once per revision (asked again
 -- while git lists them, all told at once); but listed before a new index (see restage), told
 -- and not kept
@@ -335,14 +377,19 @@ local function pick(l, path)
 end
 
 -- The diff's buffer (a version's, gl.diff makes one each time; in gdc, the file's own, while
--- it's shown): q closes gl, <CR> opens the file. <C-j>/<C-k> stay this config's (the char-mode
--- toggle, then j/k's move), moving in the diff as in any file: the list's rows are the list's
--- (<C-Down>).
+-- it's shown): q closes gl (started by the shell's gdc, the file instead, see dismiss), <CR>
+-- opens the file. <C-j>/<C-k> stay this config's (the char-mode toggle, then j/k's move), moving
+-- in the diff as in any file: the list's rows are the list's (<C-Down>).
 local function keys(s, buf)
   vim.b[buf].gl = true
+  local shell = s.from_shell and s.tool.edit
   vim.keymap.set('n', 'q', function()
-    close(s)
-  end, { buffer = buf, nowait = true, desc = 'gl: close' })
+    if shell then
+      dismiss(s)
+    else
+      close(s)
+    end
+  end, { buffer = buf, nowait = true, desc = shell and 'gl: close the file, on to the next' or 'gl: close' })
   vim.keymap.set('n', '<CR>', function()
     jump(s)
   end, { buffer = buf, desc = 'gl: open the file at this line' })
@@ -997,16 +1044,19 @@ local function in_repo(s, b)
 end
 
 -- In gdc, gdd and gda, a file of the list shown in the code window another way than by gl (see
--- launch) gets its change marked, as if picked in the list, whose cursor goes to its row
+-- launch) gets its change marked, as if picked in the list, whose cursor goes to its row; the
+-- file's cursor stays where it is, but in the one q shows (see dismiss), it goes to the change,
+-- as in the first of the files the shell picked
 local function follow(s, b)
   local path = in_repo(s, b)
   if not path then
     return
   end
+  local land = s.land == b
   files(s, s.rev, function(l)
     for _, f in ipairs(l) do
       if f.new == path and not s.closed and valid(s.view) and vim.api.nvim_win_get_buf(s.view) == b then
-        ask(s, s.rev, path, b)
+        ask(s, s.rev, path, not land and b or nil)
         local i = row_of(s, path)
         if i then
           put(s, i)
